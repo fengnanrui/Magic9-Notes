@@ -25,11 +25,17 @@
 - 使用临时 Root 可能触发设备重启、内核异常或数据风险，请自行评估并备份；作者不承担由此产生的直接或间接损失。
 - 原始交付物包含 ADB 私钥与 APK 签名密钥材料，完整源码和二进制保存在私有归档仓库，公开仓库仅保存文档与截图，避免密钥直接公开。
 
+## 不提供 APK 声明
+
+本公开仓库**仅提供文档、技术说明、截图与部分源码节选**，不提供 APK、ZIP 安装包或任何二进制下载。完整可构建源码、APK、ZIP、KernelSU 管理器与签名密钥材料保存在私有归档仓库；下文校验值仅作版本记录，不代表 APK 托管在本仓库。
+
 ## 文档
 
 - [CHANGELOG.md](CHANGELOG.md) — 版本更新、功能变更与验证记录
 - [CAMERA-NOTE.md](CAMERA-NOTE.md) — Root 后相机异常的根因、修复与原版 KernelSU 对照实验
 - [PROVENANCE.md](PROVENANCE.md) — 构建元数据、校验值与实机验证摘要
+- [docs/TECH-NOTES.md](docs/TECH-NOTES.md) — 技术细节：Root 约束、相机问题、组件取舍与管理器选择
+- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器）
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — 第三方项目、引用与许可证说明
 - [LICENSE](LICENSE) — MIT License
 
@@ -54,7 +60,7 @@
 
 ## 安全提醒
 
-原始交付物包含敏感密钥材料。请勿将签名密钥库用于其他项目；若已信任过相关 ADB 调试密钥，请检查设备上的调试授权。公开仓库不包含 keystore、ADB 私钥或完整源码。
+原始交付物包含敏感密钥材料。请勿将签名密钥库用于其他项目；若已信任过相关 ADB 调试密钥，请检查设备上的调试授权。公开仓库不包含 keystore、ADB 私钥、APK 二进制或完整源码。
 
 ## 联系与删除
 
