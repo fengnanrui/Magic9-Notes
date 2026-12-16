@@ -41,7 +41,7 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 
 随后停止相机 App、重启相机 provider 与 `cameraserver`，轮询 `dumpsys media.camera` 等待设备数大于 0；全程保持 SELinux `Enforcing`，不清相机数据、不删模块、不刷分区。
 
-源码节选见 [snippets/FixCameraAfterRoot.java](snippets/FixCameraAfterRoot.java)。
+源码节选见 [snippets/FixCameraAfterRoot.java](../snippets/FixCameraAfterRoot.java)。
 
 ## 3. 越狱后处理：组件与取舍
 
@@ -62,7 +62,7 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 
 - `com.hihonor.securityserver`：`android.uid.system`、`persistent=true` 的多 split 认证包，承担人脸、统一认证、跨设备认证、防窥、设备组、信任环、UniKeystore、防盗与 `SafetyCtrlService` 等核心职责；禁用/卸载影响过大，保持启用。
 
-卸载采用 `pm uninstall -k --user 0 <包名>` 保留数据；恢复采用 `cmd package install-existing --user 0 <包名>`。源码节选见 [snippets/PostRootMaintenance.java](snippets/PostRootMaintenance.java) 与 [snippets/UninstallPackage.java](snippets/UninstallPackage.java)。
+卸载采用 `pm uninstall -k --user 0 <包名>` 保留数据；恢复采用 `cmd package install-existing --user 0 <包名>`。源码节选见 [snippets/PostRootMaintenance.java](../snippets/PostRootMaintenance.java) 与 [snippets/UninstallPackage.java](../snippets/UninstallPackage.java)。
 
 ## 4. Root 管理器选择
 
@@ -73,7 +73,7 @@ KernelSU      me.weishu.kernelsu
 KernelSU Next com.rifsxd.ksunext
 ```
 
-源码节选见 [snippets/ManagerCandidates.java](snippets/ManagerCandidates.java)。
+源码节选见 [snippets/ManagerCandidates.java](../snippets/ManagerCandidates.java)。
 
 ## 5. 界面与记录
 
