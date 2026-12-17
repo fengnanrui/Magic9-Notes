@@ -5,7 +5,8 @@
 ## 1. 临时 Root 基本约束
 
 - 目标设备：荣耀 Magic9（MLY-AN00）、MagicOS 11 / Android 17、arm64-v8a。
-- 主链：**CVE-2026-99491**（g142 内核已验证）；备用实验链：CVE-2026-98260、CVE-2026-53361。
+- 主链：**CVE-2026-99491**（g142 与 g890797 / Magic9 AAP-125 均已实机验证）；备用实验链：CVE-2026-98260、CVE-2026-53361。
+- 目标系统更新：MagicOS `11.0.0.130(C00E126R101P2)`（Android 17，安全补丁 `2026-12-01`，内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k`）以及旧 `g142` 内核。
 - Root 仅本次开机有效；不刷写 boot/init_boot 等分区、不清用户数据。
 - 需要开机满 5 分钟后再执行提权，避免同一开机周期重复执行造成状态冲突。
 - 管理器默认使用 **原版 KernelSU 官方版 v3.3.2（32767）**，内置官方 `ksud` 与 `android16-6.12` LKM；可选 KernelSU Next。
@@ -43,6 +44,10 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 
 源码节选见 [snippets/FixCameraAfterRoot.java](../snippets/FixCameraAfterRoot.java)。
 
+### g890797 适配后的相机复测（v1.41-magic9.10）
+
+升级到 MagicOS 11.0.0.130 / 内核 g890797 后，默认勾选“相机 / 相册修复”，提权成功后自动执行；实测 `dumpsys media.camera` 为 `Number of camera devices: 23`、SELinux=`Enforcing`，记录页写入“相机已修复”。本次未重复关闭勾选做 0 设备对照。
+
 ## 3. 越狱后处理：组件与取舍
 
 默认勾选处理：
@@ -64,7 +69,17 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 
 卸载采用 `pm uninstall -k --user 0 <包名>` 保留数据；恢复采用 `cmd package install-existing --user 0 <包名>`。源码节选见 [snippets/PostRootMaintenance.java](../snippets/PostRootMaintenance.java) 与 [snippets/UninstallPackage.java](../snippets/UninstallPackage.java)。
 
-## 4. Root 管理器选择
+## 4. g890797 / AAP-125 适配要点（v1.41-magic9.10）
+
+系统 OTA 到 MagicOS 11.0.0.130 后，内核从 `6.12.58...g142...` 变为 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k`；旧 g142 载荷不匹配。v1.41-magic9.10 接入 [HOneClick](https://github.com/superboyyy/HOneClick) v2.1-beta2 的公开 `AAP-125` 99491 适配资产，并修复 OTA 后仍自动选中旧 g142 的问题。
+
+- **载荷组成**：`exp125`（`assets/exp/AAP-125`）、`ko_patch`、`ko_syms-125.txt`（必须是 `src/kernelsu/assets/syms/AAP-125.txt`，7824 字节，SHA-256 `5d60e3d8…`；不要用通用 `assets/ko_syms-125.txt`）、`ksu-template-125.ko`（`lkm/AAP-125.ko`，405309 字节，`vermagic=...g890797...`，声明 GPL）、`ksu_grant`、`ksu_grant.sh`、`root_stage.sh`；运行时使用 App 内置原版 KernelSU v3.3.2 官方 `ksud`（`08f891d2…`）。
+- **约束**：g890797 当前仅支持原版 KernelSU 官方管理器（g142 才支持 KernelSU Next）；使用 App 内 Shizuku / 无线调试通道；PC USB 脚本仍只内置 g142 载荷。
+- **执行流程**（见 [snippets/Cve125Pipeline.java](../snippets/Cve125Pipeline.java)）：解出 `bin125` → 写入 `WORK` 与 `/data/local/tmp` 固定文件名 → 记录 `exp.bootid` → `cd $WORK && HONOR_WORK=$WORK ./exp125 --stage pwn --no-avc --spray 512` → 检测 `LOADKSU DONE module_live=1` → `./ksu_grant` → `su -c id`。
+- **踩坑记录**：首次误用通用 `assets/ko_syms-125.txt` 时 `exp125` 输出 `PATCHED=215 MISSING=10`，`finit_module ... errno=8 Exec format error`，`module_live=0`；重启后改用 `syms/AAP-125.txt`，输出 `PATCHED=225 MISSING=0`、`module_live=1 enforce=1`。同一开机周期失败后需完整重启再试。
+- **实机验证**：干净重启后用 Shizuku-NEXT（server uid 2000）在 App 内提权成功，`/proc/modules` 出现 `kernelsu`，`su -c id` 为 `uid=0 ... context=u:r:ksu:s0`，`ksud 3.3.2 (uapi: 7)`，`getenforce=Enforcing`，`dumpsys media.camera` 为 `Number of camera devices: 23`，`root_history` 记录提权成功与全部越狱后处理完成。
+
+## 5. Root 管理器选择
 
 仅保留两款管理器候选，默认优先原版 KernelSU 官方版，选择结果写入 `temp_root` SharedPreferences：
 
@@ -75,16 +90,17 @@ KernelSU Next com.rifsxd.ksunext
 
 源码节选见 [snippets/ManagerCandidates.java](../snippets/ManagerCandidates.java)。
 
-## 5. 界面与记录
+## 6. 界面与记录
 
 - 四标签：主页 / 记录 / 终端 / 关于。
 - 长说明自动收起为 2 行，可手动展开/收起；漏洞链、运行通道、Root 管理器、更多选项默认收起显示摘要。
 - 已删除“修复相机 / 相册”“打开相机”“打开相册”按钮，保留“相机 / 相册修复（推荐）”默认勾选项与恢复按钮。
 - 记录页保存 Root、软重启、相机修复、模块卸载/恢复记录；终端支持 ADB shell 与 `su`。
 
-## 6. 验证摘要
+## 7. 验证摘要
 
-- 原版 KernelSU v3.3.2 实机提权：`ksud 3.3.2 (uapi: 7)`、`su` 为 `uid=0`、`SELinux=Enforcing`。
+- 原版 KernelSU v3.3.2 实机提权（g142 与升级后的 g890797）：`ksud 3.3.2 (uapi: 7)`、`su` 为 `uid=0 context=u:r:ksu:s0`、`SELinux=Enforcing`。
+- g890797 / AAP-125：`PATCHED=225 MISSING=0`、`finit_module rc=0`、`module_live=1`；`dumpsys media.camera` 为 23。
 - 相机未修复：`hal_camera_default` socket SELinux denial、devices 23→0；修复后 devices=23，相机界面正常。
 - 默认 8 个遥测/运营商/行为认证组件卸载与恢复成功；杀毒插件仅卸载 `com.hihonor.securitypluginbase`，`com.hihonor.securityserver` 保持运行。
 - 详细记录见 [PROVENANCE.md](PROVENANCE.md)、[CAMERA-NOTE.md](CAMERA-NOTE.md)、[CHANGELOG.md](CHANGELOG.md)。
