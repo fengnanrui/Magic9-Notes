@@ -5,16 +5,16 @@
 | 项目 | 记录 |
 | --- | --- |
 | 应用 | HenryRoot |
-| 版本 | 1.41-magic9.10 |
-| 版本代码 | 52 |
+| 版本 | 1.41-magic9.11 |
+| 版本代码 | 53 |
 | 包名 | `com.aap.temproot.magic9` |
 | 目标机型 | 荣耀 Magic9（MLY-AN00） |
-| 目标系统 | MagicOS 11 / Android 17（含 11.0.0.130 / 内核 g890797；兼容旧 g142） |
+| 目标系统 | MagicOS 11 / Android 17（含 11.0.0.130 / g890797；内置 HOneClick 125 家族 16 内核，兼容旧 g142，支持外置适配包） |
 | 架构 | arm64-v8a |
 | 默认管理器 | 原版 KernelSU 官方版 v3.3.2（32767） |
-| 源码提交号 | `ef995b456d067c2f7e432971fbaa60beee7969ef` |
+| 源码提交号 | `38b45233853f076ee256b24430efad5411a05f27` |
 
-机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；不代表所有系统版本均已验证。
+机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；v1.41-magic9.11 在该内核上验证了**外置内核适配包**端到端提权，并内置 HOneClick 2.1-beta2 125 家族 16 个内核适配（其中仅 g890797 / AAP-125 本机实机验证，其余为上游实验状态，不代表所有系统版本均已验证）。
 
 ## 学习交流声明
 
@@ -35,7 +35,7 @@
 - [CAMERA-NOTE.md](CAMERA-NOTE.md) — Root 后相机异常的根因、修复与原版 KernelSU 对照实验
 - [PROVENANCE.md](PROVENANCE.md) — 构建元数据、校验值与实机验证摘要
 - [docs/TECH-NOTES.md](docs/TECH-NOTES.md) — 技术细节：Root 约束、相机问题、组件取舍、管理器选择与 g890797 新内核适配
-- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配）
+- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配、多内核注册表与外置适配包）
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — 第三方项目、引用与许可证说明
 - [LICENSE](LICENSE) — MIT License
 
@@ -52,17 +52,17 @@
 - [KernelSU](https://github.com/tiann/KernelSU) — 默认 Root 管理器官方版 v3.3.2
 - [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) — 可选管理器
 - [Shizuku](https://github.com/RikkaApps/Shizuku) — 运行通道
-- [HOneClick](https://github.com/superboyyy/HOneClick) — 公开适配资料（v2.1-beta2 `AAP-125` 资产用于 g890797，MIT）
+- [HOneClick](https://github.com/superboyyy/HOneClick) — 公开适配资料（v2.1-beta2 的 125 家族 16 个内核适配资产与 117 资产；`AAP-125` 用于 g890797，MIT）
 - [woshigenm/CVE-2026-98260](https://github.com/woshigenm/CVE-2026-98260)
 - [Aoki-Shinshi/CVE-2026-53361](https://github.com/Aoki-Shinshi/CVE-2026-53361)
 
-## 新版本要点（v1.41-magic9.10）
+## 新版本要点（v1.41-magic9.11）
 
-- 适配升级后的 MagicOS `11.0.0.130(C00E126R101P2)` / Android 17 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k`。
-- 接入 HOneClick v2.1-beta2 `AAP-125` 的 99491 适配载荷（`exp125`、`ko_patch`、`syms/AAP-125.txt`、LKM 模板、`ksu_grant`、`root_stage.sh`），配合原版 KernelSU v3.3.2 `ksud`。
-- 自动按当前内核选择目标与 99491 主链；g890797 当前仅支持原版 KernelSU 官方管理器，g142 流程不变。
-- 实机验证：Shizuku 通道提权成功，`su -c id` 为 `uid=0 ... context=u:r:ksu:s0`，`ksud 3.3.2 (uapi: 7)`，SELinux `Enforcing`，`dumpsys media.camera` 为 `Number of camera devices: 23`。
-- 注意：符号表必须使用 AAP-125 专用版本；使用通用 `ko_syms-125.txt` 会导致 `Exec format error`。PC USB 脚本目前仍仅内置 g142 载荷。
+- 在 `v1.41-magic9.10` 的 g890797 / AAP-125 与新内核适配基础上，内置 **HOneClick 2.1-beta2 125 家族 16 个内核适配**：AAP-125、MLM-125、AAK-125、BRM-125、BRS-125、BVL-125、CGA-125、CGL-125、DNP-125、ELI-125、FCP-125、PGS-125、ROD2-125、ROL-125、VKJ-125，以及复用 117 资产的 `WKL-125/117`；覆盖 `5.15.194`、`6.1.157`、`6.6.118/6.6.139`、`6.12.81`、`6.18.21` 等内核版本，机型/内核库扩至 50 条映射。
+- 新增**外置内核适配包**机制：把 7 个文件放入 `/sdcard/Android/data/com.aap.temproot.magic9/files/kernels/<uname-r>/`，App 启动即识别并优先使用；未来 OTA 内核无需重编 APK。2026-12-18 已在 Magic9 / g890797 上实机验证：日志输出 `检测到外置内核适配包: 外置适配包 / g890797cbdad4`，提权成功（`uid=0 ... u:r:ksu:s0`、`Enforcing`、`ksud 3.3.2`、camera devices=23，`root_history` 完整）。
+- **放开按钮门槛**：点击“开始提权”时若所选机型/内核与当前内核不一致，但当前内核有内置适配或外置包，会自动对齐当前内核并继续；仅当前内核无载荷时才阻断。
+- 提供 `tools/make-125-pack.sh` 生成外置适配包；符号表仍需使用每个内核独立的 `syms/<TAG>.txt`，不能用通用 `ko_syms-125.txt`。
+- 注意：16 个内置内核中仅 g890797 / AAP-125 本机实机验证，其余 15 个为上游适配/实验状态；PGS/PGT/PGT20、ROL、WKL 的上游限制见 `PROVENANCE.md` / `CHANGELOG.md`。
 
 详细许可证与第三方声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 

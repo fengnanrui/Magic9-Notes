@@ -5,7 +5,7 @@
 ## 1. 临时 Root 基本约束
 
 - 目标设备：荣耀 Magic9（MLY-AN00）、MagicOS 11 / Android 17、arm64-v8a。
-- 主链：**CVE-2026-99491**（g142 与 g890797 / Magic9 AAP-125 均已实机验证）；备用实验链：CVE-2026-98260、CVE-2026-53361。
+- 主链：**CVE-2026-99491**（g142 与 g890797 / Magic9 AAP-125 均已实机验证；v1.41-magic9.11 内置 HOneClick 125 家族 16 个内核适配并支持外置适配包）；备用实验链：CVE-2026-98260、CVE-2026-53361。
 - 目标系统更新：MagicOS `11.0.0.130(C00E126R101P2)`（Android 17，安全补丁 `2026-12-01`，内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k`）以及旧 `g142` 内核。
 - Root 仅本次开机有效；不刷写 boot/init_boot 等分区、不清用户数据。
 - 需要开机满 5 分钟后再执行提权，避免同一开机周期重复执行造成状态冲突。
@@ -79,6 +79,16 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 - **踩坑记录**：首次误用通用 `assets/ko_syms-125.txt` 时 `exp125` 输出 `PATCHED=215 MISSING=10`，`finit_module ... errno=8 Exec format error`，`module_live=0`；重启后改用 `syms/AAP-125.txt`，输出 `PATCHED=225 MISSING=0`、`module_live=1 enforce=1`。同一开机周期失败后需完整重启再试。
 - **实机验证**：干净重启后用 Shizuku-NEXT（server uid 2000）在 App 内提权成功，`/proc/modules` 出现 `kernelsu`，`su -c id` 为 `uid=0 ... context=u:r:ksu:s0`，`ksud 3.3.2 (uapi: 7)`，`getenforce=Enforcing`，`dumpsys media.camera` 为 `Number of camera devices: 23`，`root_history` 记录提权成功与全部越狱后处理完成。
 
+## 4.1 多内核扩展与外置适配包（v1.41-magic9.11）
+
+为尽量覆盖 MagicOS 11 / 11.0.0.125+ 及未来 OTA 内核，v1.41-magic9.11 把 99491 125 家族做成可内置、可外置扩展的注册表结构（见 [snippets/Kernel125Adapters.java](../snippets/Kernel125Adapters.java)）：
+
+- **16 个内置适配**：15 个 HOneClick 2.1-beta2 独立 125 资产（AAP、MLM、AAK、BRM、BRS、BVL、CGA、CGL、DNP、ELI、FCP、PGS、ROD2、ROL、VKJ）+ `WKL-125/117`（复用 HOneClick 117 的 `exp117` / `ko_syms-117.txt` / `ksu-template-117.ko`）。覆盖 `5.15.194`、`6.1.157`、`6.6.118/6.6.139`、`6.12.81`、`6.18.21`，`Assets.EMBEDDED_125` 按 `uname -r` 选择对应目录；`KERNELS` 扩至 26 个内核、`MODEL_VERSIONS` 扩至 50 条机型/内核映射。
+- **外置适配包**：目录 `/sdcard/Android/data/com.aap.temproot.magic9/files/kernels/<uname-r>/`，需 7 个非空文件（`exp125`、`ko_patch`、`ko_syms-125.txt`、`ksu-template-125.ko`、`ksu_grant`、`ksu_grant.sh`、`root_stage.sh`，可选 `ksud`）。App 启动时扫描；`Assets.extract125()` 按“外置包 > 内置注册表 > AAP-125 回退”的优先级解出；外置目录名拒绝 `/` 与 `..`。可用 `tools/make-125-pack.sh` 从 HOneClick 仓库按 tag 生成。
+- **符号表要点**：每个内核必须使用独立的 `src/kernelsu/assets/syms/<TAG>.txt`（WKL 用 `ko_syms-117.txt`），不能用 HOneClick 通用 `assets/ko_syms-125.txt`，否则可能 `MISSING>0` 与 `finit_module ... Exec format error`。
+- **放开按钮门槛**：`run()` 开始时若所选目标与当前内核不一致，只要 `preferredChainForKernel(currentKernel())` 非空，就自动把目标对齐当前内核并继续提权；仅当前内核没有内置/外置载荷时才阻断。日志会写“已自动对齐当前内核”。
+- **验证状态**：2026-12-18 在 Magic9 / g890797 上验证外置适配包路径成功（日志 `检测到外置内核适配包: 外置适配包 / g890797cbdad4`，`su -c id` 为 `uid=0 ... u:r:ksu:s0`、`Enforcing`、`ksud 3.3.2`、camera devices=23、`root_history` 完整）；16 个内置中仅 AAP-125 本机实机验证，其余 15 个为上游适配/实验状态。上游注意：PGS/PGT/PGT20 cred trace 可能不可用，ROL 为实验 cred_link，WKL 复用 117。
+
 ## 5. Root 管理器选择
 
 仅保留两款管理器候选，默认优先原版 KernelSU 官方版，选择结果写入 `temp_root` SharedPreferences：
@@ -101,6 +111,7 @@ KernelSU Next com.rifsxd.ksunext
 
 - 原版 KernelSU v3.3.2 实机提权（g142 与升级后的 g890797）：`ksud 3.3.2 (uapi: 7)`、`su` 为 `uid=0 context=u:r:ksu:s0`、`SELinux=Enforcing`。
 - g890797 / AAP-125：`PATCHED=225 MISSING=0`、`finit_module rc=0`、`module_live=1`；`dumpsys media.camera` 为 23。
+- v1.41-magic9.11 外置适配包（g890797 外置目录）：识别成功并完成 99491 提权，`uid=0`、`Enforcing`、`ksud 3.3.2`、camera devices=23。
 - 相机未修复：`hal_camera_default` socket SELinux denial、devices 23→0；修复后 devices=23，相机界面正常。
 - 默认 8 个遥测/运营商/行为认证组件卸载与恢复成功；杀毒插件仅卸载 `com.hihonor.securitypluginbase`，`com.hihonor.securityserver` 保持运行。
 - 详细记录见 [PROVENANCE.md](PROVENANCE.md)、[CAMERA-NOTE.md](CAMERA-NOTE.md)、[CHANGELOG.md](CHANGELOG.md)。
