@@ -100,6 +100,17 @@ TimerRoot 风格的易用性要求：限制可以提示，但不要拦着用户�
 - **验证（2026-12-18，Magic9 / g890797 / 外置适配包）**：开机约 51 秒点击「开始提权」立即进入执行（未弹倒计时），随后上游链触发重启（新 `boot_id`、uptime 36 秒）；新开机 314 秒把当前 `boot_id` 写入 `exp.bootid` 与 `PARKED` 模拟同开机已尝试/失败后，再点「开始提权」未被拦截，380 秒时 `kernelsu ... Live`、`su -c id` 为 `uid=0(root) context=u:r:ksu:s0`（随后 USB ADB 掉线，未及复核相机与历史记录）。
 - 源码节选见 [snippets/RelaxedRetry.java](../snippets/RelaxedRetry.java)。
 
+## 4.3 修复 KernelSU 管理器“需要更新内核”提示（v1.41-magic9.13）
+
+提权后 `su` 正常，但 KernelSU 管理器首页提示“需要更新内核”：内核模块显示 `版本：32680-5`（KernelSU v3.3.1 / UAPI 5），管理器为 `v3.3.2 (32767-7)`（UAPI 7）。KernelSU v3.3.2 管理器以 `managerUAPIVersion > kernelUAPIVersion` 判断需要新内核；g142 的 LKM 已是 v3.3.2，而 125 家族 16 个内置适配仍沿用 HOneClick 2.1-beta2 的 v3.3.1 LKM，于是必然误报。
+
+- **升级方式**：使用 KernelSU 官方 v3.3.2 release 的按 KMI LKM（`android13-5.15` / `android14-6.1` / `android15-6.6` / `android16-6.12` / `android17-6.18`），只改写 `.modinfo` 的 vermagic 为目标内核 release。
+- **符号表补全**：v3.3.2 LKM 的 undefined 符号数从 225/226/229 变为 246/243/242（多 19 个，如 `btf_find_by_name_kind`、`bpf_get_btf_vmlinux`、`audit_log_start`、`init_user_ns`、`shmem_file_setup` 等）。实测只换 LKM 而沿用旧 225 符号表会 `finit_module` 失败；补齐后 `PATCHED=242 MISSING=0` 加载成功。
+- **符号来源**：AAP-125 来自实机 `/proc/kallsyms` 还原 link 地址；BRM-125 来自 HOneClick `assets/syms-brm125.txt`；WKL 来自 `assets/syms-117.txt`；其余 13 个从荣耀 OTA 全量包远程提取 `boot` 分区 → `boot.img` kernel → `vmlinux-to-elf` 恢复 kallsyms；与原 HOneClick 符号表逐项对照 0 差异（PGS 保留 `__ubsan_handle_cfi_check_fail_abort -> __ubsan_handle_cfi_check_fail` fallback）。
+- **外置包**：`tools/make-125-pack.sh` 已知 tag 复用新资产；未知 tag 支持 `KSU332_LKM` / `KSU332_SYMS`；旧外置包需重新生成或删除，否则管理器仍会提示。
+- **验证（2026-12-18，Magic9 / g890797）**：开机 381 秒 Shizuku 提权成功，`kernelsu` Live、`su -c id` 为 `uid=0(root) context=u:r:ksu:s0`、`Enforcing`、camera devices=23；管理器显示 `LKM / 工作中 [越狱模式] / 版本：32767-7`，管理器 `v3.3.2 (32767-7)`，提示消失。
+- 备注见 [snippets/KernelSU332Lkm.md](../snippets/KernelSU332Lkm.md)。
+
 ## 5. Root 管理器选择
 
 仅保留两款管理器候选，默认优先原版 KernelSU 官方版，选择结果写入 `temp_root` SharedPreferences：
@@ -124,6 +135,7 @@ KernelSU Next com.rifsxd.ksunext
 - g890797 / AAP-125：`PATCHED=225 MISSING=0`、`finit_module rc=0`、`module_live=1`；`dumpsys media.camera` 为 23。
 - v1.41-magic9.11 外置适配包（g890797 外置目录）：识别成功并完成 99491 提权，`uid=0`、`Enforcing`、`ksud 3.3.2`、camera devices=23。
 - v1.41-magic9.12 放开 5 分钟与同开机标记：开机 51 秒直接尝试（随后重启）；同开机 `exp.bootid` + `PARKED` 标记下重试成功（`uid=0`，kernelsu Live），证明只提示不拦截。
+- v1.41-magic9.13 125 家族 LKM 升级到官方 KernelSU v3.3.2（UAPI 7）+ 完整符号表：管理器显示 `版本：32767-7`、提示消失；`uid=0`、`Enforcing`、camera devices=23。
 - 相机未修复：`hal_camera_default` socket SELinux denial、devices 23→0；修复后 devices=23，相机界面正常。
 - 默认 8 个遥测/运营商/行为认证组件卸载与恢复成功；杀毒插件仅卸载 `com.hihonor.securitypluginbase`，`com.hihonor.securityserver` 保持运行。
 - 详细记录见 [PROVENANCE.md](PROVENANCE.md)、[CAMERA-NOTE.md](CAMERA-NOTE.md)、[CHANGELOG.md](CHANGELOG.md)。

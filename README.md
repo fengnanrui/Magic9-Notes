@@ -5,16 +5,16 @@
 | 项目 | 记录 |
 | --- | --- |
 | 应用 | HenryRoot |
-| 版本 | 1.41-magic9.12 |
-| 版本代码 | 54 |
+| 版本 | 1.41-magic9.13 |
+| 版本代码 | 55 |
 | 包名 | `com.aap.temproot.magic9` |
 | 目标机型 | 荣耀 Magic9（MLY-AN00） |
 | 目标系统 | MagicOS 11 / Android 17（含 11.0.0.130 / g890797；内置 HOneClick 125 家族 16 内核，兼容旧 g142，支持外置适配包） |
 | 架构 | arm64-v8a |
 | 默认管理器 | 原版 KernelSU 官方版 v3.3.2（32767） |
-| 源码提交号 | `b883019c5a12f142aa0e9fac7c3583458b189eaf` |
+| 源码提交号 | `10fd5b908589818946c187591fd5b1227bfbebd6` |
 
-机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；v1.41-magic9.11 在该内核上验证了**外置内核适配包**端到端提权，并内置 HOneClick 2.1-beta2 125 家族 16 个内核适配（其中仅 g890797 / AAP-125 本机实机验证，其余为上游实验状态，不代表所有系统版本均已验证）。v1.41-magic9.12 放开 5 分钟等待与同开机失败重试拦截，改为仅提示、不拦截；实机验证了开机约 1 分钟直接尝试（随后上游链触发重启）以及带同开机标记重试成功拿到 `uid=0`。
+机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；v1.41-magic9.11 在该内核上验证了**外置内核适配包**端到端提权，并内置 HOneClick 2.1-beta2 125 家族 16 个内核适配（其中仅 g890797 / AAP-125 本机实机验证，其余为上游实验状态，不代表所有系统版本均已验证）。v1.41-magic9.12 放开 5 分钟等待与同开机失败重试拦截，改为仅提示、不拦截。v1.41-magic9.13 将 16 个 125/WKL 内置 LKM 升级到 KernelSU 官方 v3.3.2（UAPI 7）并补齐完整 `ko_syms`，修复管理器“需要更新内核”提示；实机验证管理器显示 `版本：32767-7`、无提示，`uid=0`、`Enforcing`、camera devices=23。
 
 ## 学习交流声明
 
@@ -35,7 +35,7 @@
 - [CAMERA-NOTE.md](CAMERA-NOTE.md) — Root 后相机异常的根因、修复与原版 KernelSU 对照实验
 - [PROVENANCE.md](PROVENANCE.md) — 构建元数据、校验值与实机验证摘要
 - [docs/TECH-NOTES.md](docs/TECH-NOTES.md) — 技术细节：Root 约束、相机问题、组件取舍、管理器选择与 g890797 新内核适配
-- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配、多内核注册表与外置适配包、放开 5 分钟/重试限制）
+- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配、多内核注册表与外置适配包、KernelSU v3.3.2 LKM 升级、放开 5 分钟/重试限制）
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — 第三方项目、引用与许可证说明
 - [LICENSE](LICENSE) — MIT License
 
@@ -56,7 +56,16 @@
 - [woshigenm/CVE-2026-98260](https://github.com/woshigenm/CVE-2026-98260)
 - [Aoki-Shinshi/CVE-2026-53361](https://github.com/Aoki-Shinshi/CVE-2026-53361)
 
-## 新版本要点（v1.41-magic9.12）
+## 新版本要点（v1.41-magic9.13）
+
+- **修复 KernelSU“需要更新内核”提示**：根因是 125 家族 16 个内置适配仍使用 HOneClick 的 KernelSU v3.3.1 LKM（32680-5 / UAPI 5），而管理器 v3.3.2（32767-7）判定 `managerUAPIVersion > kernelUAPIVersion`。
+- **全面升级**：16 个内置适配（含 WKL-117）的 `ksu-template-125.ko` 换成 KernelSU 官方 v3.3.2 的按 KMI 官方 LKM 并改写 vermagic；`ko_syms-125.txt` 补齐为完整 242/243/246 个符号（旧 225/226/229 符号表缺 19 个新符号，实测新 LKM 无法加载）。
+- **符号来源**：AAP 来自实机 kallsyms；BRM / WKL 来自 HOneClick 全量符号文件；其余 13 个从荣耀 OTA 提取 `boot` kernel 并用 `vmlinux-to-elf` 恢复；与 HOneClick 旧表逐项比对 0 差异（PGS 保留 ubsan fallback）。
+- **外置包**：`tools/make-125-pack.sh` 对 16 个已知 tag 复用新资产；已有旧外置包需重新生成或删除，否则仍会触发管理器提示。
+- **实机验证（2026-12-18，Magic9 / g890797）**：开机 381 秒提权成功，`uid=0(root) context=u:r:ksu:s0`、`Enforcing`、camera devices=23；管理器显示 `LKM / 工作中 [越狱模式] / 版本：32767-7`，管理器 `v3.3.2 (32767-7)`，提示消失。
+- 说明见 [snippets/KernelSU332Lkm.md](snippets/KernelSU332Lkm.md)。
+
+## 历史版本要点（v1.41-magic9.12）
 
 - **放开 5 分钟限制**：`run()` 中开机不足 300 秒不再弹出倒计时等待窗，只追加提示日志并立即继续提权；仍保留“5 分钟稳定性窗口”的提示（实测开机约 1 分钟强跑会触发上游链重启）。
 - **放开同开机失败/重试限制**：`PARKED` 与 `exp.bootid` 命中时只提示、不再弹“需要重启”对话框；`KernelSU 已加载但 su 不可用` 改为提示；失败弹窗改为可直接再次点击「开始提权」重试（多次失败再建议重启）。
