@@ -89,6 +89,17 @@ allow hal_camera_default hal_camera_default unix_stream_socket create
 - **放开按钮门槛**：`run()` 开始时若所选目标与当前内核不一致，只要 `preferredChainForKernel(currentKernel())` 非空，就自动把目标对齐当前内核并继续提权；仅当前内核没有内置/外置载荷时才阻断。日志会写“已自动对齐当前内核”。
 - **验证状态**：2026-12-18 在 Magic9 / g890797 上验证外置适配包路径成功（日志 `检测到外置内核适配包: 外置适配包 / g890797cbdad4`，`su -c id` 为 `uid=0 ... u:r:ksu:s0`、`Enforcing`、`ksud 3.3.2`、camera devices=23、`root_history` 完整）；16 个内置中仅 AAP-125 本机实机验证，其余 15 个为上游适配/实验状态。上游注意：PGS/PGT/PGT20 cred trace 可能不可用，ROL 为实验 cred_link，WKL 复用 117。
 
+## 4.2 放开 5 分钟与同开机重试限制（v1.41-magic9.12）
+
+TimerRoot 风格的易用性要求：限制可以提示，但不要拦着用户。v1.41-magic9.12 将原先会阻断流程的门槛全部改为日志提示：
+
+- **5 分钟等待**：`MainActivity.run()` 中 `up < MIN_UPTIME_SEC (300)` 时不再调用 `waitForUptime()` 弹倒计时对话框，只写 `[!] 开机时间不足 5 分钟（仅提示，不等待、不拦截，直接继续…）` 并继续执行。
+- **同开机失败/已尝试**：读到 `WORK/PARKED` 或 `WORK/exp.bootid` 等于当前 `boot_id` 时，只写 `[!] ... 仅提示，继续尝试`，不再弹「需要重启」并 `return`；`KernelSU 已加载但 su 不可用` 也从阻断改为提示。
+- **失败弹窗可重试**：`showFailureDialog()` 明确提示可直接再次点击「开始提权」，多次失败再建议重启（重启后也不强制等 5 分钟）。
+- **备用链与 PC 脚本同步**：`assets/cve98260/run.sh` 同开机 `PARKED` 不再 `FAIL=parked_zombie` 退出，而是提示并移除标记后继续；`tools/pc-usb-root/usb_root.sh` / `usb_root.ps1` 及 `app/assets/pc-usb-root/` 副本的 5 分钟等待、PARKED、exp.bootid 与 su 不可用检查均改为提示不退出。
+- **验证（2026-12-18，Magic9 / g890797 / 外置适配包）**：开机约 51 秒点击「开始提权」立即进入执行（未弹倒计时），随后上游链触发重启（新 `boot_id`、uptime 36 秒）；新开机 314 秒把当前 `boot_id` 写入 `exp.bootid` 与 `PARKED` 模拟同开机已尝试/失败后，再点「开始提权」未被拦截，380 秒时 `kernelsu ... Live`、`su -c id` 为 `uid=0(root) context=u:r:ksu:s0`（随后 USB ADB 掉线，未及复核相机与历史记录）。
+- 源码节选见 [snippets/RelaxedRetry.java](../snippets/RelaxedRetry.java)。
+
 ## 5. Root 管理器选择
 
 仅保留两款管理器候选，默认优先原版 KernelSU 官方版，选择结果写入 `temp_root` SharedPreferences：
@@ -112,6 +123,7 @@ KernelSU Next com.rifsxd.ksunext
 - 原版 KernelSU v3.3.2 实机提权（g142 与升级后的 g890797）：`ksud 3.3.2 (uapi: 7)`、`su` 为 `uid=0 context=u:r:ksu:s0`、`SELinux=Enforcing`。
 - g890797 / AAP-125：`PATCHED=225 MISSING=0`、`finit_module rc=0`、`module_live=1`；`dumpsys media.camera` 为 23。
 - v1.41-magic9.11 外置适配包（g890797 外置目录）：识别成功并完成 99491 提权，`uid=0`、`Enforcing`、`ksud 3.3.2`、camera devices=23。
+- v1.41-magic9.12 放开 5 分钟与同开机标记：开机 51 秒直接尝试（随后重启）；同开机 `exp.bootid` + `PARKED` 标记下重试成功（`uid=0`，kernelsu Live），证明只提示不拦截。
 - 相机未修复：`hal_camera_default` socket SELinux denial、devices 23→0；修复后 devices=23，相机界面正常。
 - 默认 8 个遥测/运营商/行为认证组件卸载与恢复成功；杀毒插件仅卸载 `com.hihonor.securitypluginbase`，`com.hihonor.securityserver` 保持运行。
 - 详细记录见 [PROVENANCE.md](PROVENANCE.md)、[CAMERA-NOTE.md](CAMERA-NOTE.md)、[CHANGELOG.md](CHANGELOG.md)。

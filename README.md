@@ -5,16 +5,16 @@
 | 项目 | 记录 |
 | --- | --- |
 | 应用 | HenryRoot |
-| 版本 | 1.41-magic9.11 |
-| 版本代码 | 53 |
+| 版本 | 1.41-magic9.12 |
+| 版本代码 | 54 |
 | 包名 | `com.aap.temproot.magic9` |
 | 目标机型 | 荣耀 Magic9（MLY-AN00） |
 | 目标系统 | MagicOS 11 / Android 17（含 11.0.0.130 / g890797；内置 HOneClick 125 家族 16 内核，兼容旧 g142，支持外置适配包） |
 | 架构 | arm64-v8a |
 | 默认管理器 | 原版 KernelSU 官方版 v3.3.2（32767） |
-| 源码提交号 | `38b45233853f076ee256b24430efad5411a05f27` |
+| 源码提交号 | `b883019c5a12f142aa0e9fac7c3583458b189eaf` |
 
-机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；v1.41-magic9.11 在该内核上验证了**外置内核适配包**端到端提权，并内置 HOneClick 2.1-beta2 125 家族 16 个内核适配（其中仅 g890797 / AAP-125 本机实机验证，其余为上游实验状态，不代表所有系统版本均已验证）。
+机型和系统来自项目说明。版本和架构来自 APK 元数据。v1.41-magic9.10 已在升级后的 MagicOS 11.0.0.130 / 内核 `6.12.81-android16-6-g890797cbdad4-abogki586174351-4k` 上通过实机验证；v1.41-magic9.11 在该内核上验证了**外置内核适配包**端到端提权，并内置 HOneClick 2.1-beta2 125 家族 16 个内核适配（其中仅 g890797 / AAP-125 本机实机验证，其余为上游实验状态，不代表所有系统版本均已验证）。v1.41-magic9.12 放开 5 分钟等待与同开机失败重试拦截，改为仅提示、不拦截；实机验证了开机约 1 分钟直接尝试（随后上游链触发重启）以及带同开机标记重试成功拿到 `uid=0`。
 
 ## 学习交流声明
 
@@ -35,7 +35,7 @@
 - [CAMERA-NOTE.md](CAMERA-NOTE.md) — Root 后相机异常的根因、修复与原版 KernelSU 对照实验
 - [PROVENANCE.md](PROVENANCE.md) — 构建元数据、校验值与实机验证摘要
 - [docs/TECH-NOTES.md](docs/TECH-NOTES.md) — 技术细节：Root 约束、相机问题、组件取舍、管理器选择与 g890797 新内核适配
-- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配、多内核注册表与外置适配包）
+- [snippets/](snippets/README.md) — 重要问题的源码节选（相机修复、维护流程、卸载/恢复、管理器、AAP-125 适配、多内核注册表与外置适配包、放开 5 分钟/重试限制）
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — 第三方项目、引用与许可证说明
 - [LICENSE](LICENSE) — MIT License
 
@@ -56,7 +56,15 @@
 - [woshigenm/CVE-2026-98260](https://github.com/woshigenm/CVE-2026-98260)
 - [Aoki-Shinshi/CVE-2026-53361](https://github.com/Aoki-Shinshi/CVE-2026-53361)
 
-## 新版本要点（v1.41-magic9.11）
+## 新版本要点（v1.41-magic9.12）
+
+- **放开 5 分钟限制**：`run()` 中开机不足 300 秒不再弹出倒计时等待窗，只追加提示日志并立即继续提权；仍保留“5 分钟稳定性窗口”的提示（实测开机约 1 分钟强跑会触发上游链重启）。
+- **放开同开机失败/重试限制**：`PARKED` 与 `exp.bootid` 命中时只提示、不再弹“需要重启”对话框；`KernelSU 已加载但 su 不可用` 改为提示；失败弹窗改为可直接再次点击「开始提权」重试（多次失败再建议重启）。
+- **同步 PC/备用链**：98260 `run.sh` 同开机 `PARKED` 改为提示并清标记继续；`tools/pc-usb-root` 与 `app/assets/pc-usb-root` 的 `usb_root.sh` / `usb_root.ps1` 同步改为提示不退出；UI 提示文案同步更新。
+- **实机验证（2026-12-18，Magic9 / g890797 / 外置适配包）**：开机约 51 秒点击「开始提权」立即进入执行（不等 5 分钟），随后上游链触发重启；新开机 314 秒写入当前 `boot_id` 到 `exp.bootid` 与 `PARKED` 模拟同开机已尝试/失败后，再点「开始提权」未被拦截，380 秒时 `kernelsu ... Live`、`su -c id` 为 `uid=0(root) context=u:r:ksu:s0`（随后 USB 掉线，未及复核相机与历史记录）。
+- 源码节选见 [snippets/RelaxedRetry.java](snippets/RelaxedRetry.java)。
+
+## 历史版本要点（v1.41-magic9.11）
 
 - 在 `v1.41-magic9.10` 的 g890797 / AAP-125 与新内核适配基础上，内置 **HOneClick 2.1-beta2 125 家族 16 个内核适配**：AAP-125、MLM-125、AAK-125、BRM-125、BRS-125、BVL-125、CGA-125、CGL-125、DNP-125、ELI-125、FCP-125、PGS-125、ROD2-125、ROL-125、VKJ-125，以及复用 117 资产的 `WKL-125/117`；覆盖 `5.15.194`、`6.1.157`、`6.6.118/6.6.139`、`6.12.81`、`6.18.21` 等内核版本，机型/内核库扩至 50 条映射。
 - 新增**外置内核适配包**机制：把 7 个文件放入 `/sdcard/Android/data/com.aap.temproot.magic9/files/kernels/<uname-r>/`，App 启动即识别并优先使用；未来 OTA 内核无需重编 APK。2026-12-18 已在 Magic9 / g890797 上实机验证：日志输出 `检测到外置内核适配包: 外置适配包 / g890797cbdad4`，提权成功（`uid=0 ... u:r:ksu:s0`、`Enforcing`、`ksud 3.3.2`、camera devices=23，`root_history` 完整）。
